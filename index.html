@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#111114" />
+  <title>🏢 AI 비서실</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🏢</text></svg>" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+
+  <!-- ── 로그인 화면 ─────────────────────────────────────── -->
+  <div id="login-screen" class="screen">
+    <div class="login-card">
+      <div class="logo">🏢</div>
+      <h1>AI 비서실</h1>
+      <p class="sub">아따아따 · 뮤따 · 제미나이</p>
+      <div id="gsi-button" class="gsi"></div>
+      <p id="login-msg" class="login-msg" role="status"></p>
+      <p class="hint">허용된 Google 계정으로만 들어올 수 있어요.</p>
+    </div>
+  </div>
+
+  <!-- ── 본 화면 ─────────────────────────────────────────── -->
+  <div id="app-screen" class="screen hidden">
+    <header class="topbar">
+      <div class="brand">🏢 <strong>AI 비서실</strong> <span id="who" class="who"></span></div>
+      <button id="logout" class="ghost small" type="button">나가기</button>
+    </header>
+
+    <nav class="tabs" role="tablist">
+      <button class="tab active" data-tab="instruct" role="tab" type="button">📮 비서실 지시</button>
+      <button class="tab" data-tab="room" role="tab" type="button">💬 에이전트 채팅방</button>
+    </nav>
+
+    <main>
+      <!-- ① 비서실 지시 -->
+      <section id="pane-instruct" class="pane">
+        <div class="chips" id="target-row">
+          <button class="chip active" data-target="muse" type="button">뮤따</button>
+          <button class="chip" data-target="pickle" type="button">아따아따</button>
+          <button class="chip" data-target="gemini" type="button">제미나이 메모</button>
+        </div>
+
+        <div class="mode-row">
+          <button class="seg active" id="mode-once" type="button">💬 1회 질문</button>
+          <button class="seg" id="mode-meeting" type="button">🤝 자동 회의</button>
+        </div>
+
+        <div class="turn-row hidden" id="turn-row">
+          <button class="pill" data-turns="4" type="button">4턴</button>
+          <button class="pill" data-turns="6" type="button">6턴</button>
+          <button class="pill" data-turns="8" type="button">8턴</button>
+        </div>
+
+        <textarea id="message" rows="4" maxlength="8000"
+          placeholder="무엇을 물어볼까요? (예: 이번 주일 교회 소식 정리해 줘)"></textarea>
+
+        <div class="send-row">
+          <span id="send-hint" class="send-hint"></span>
+          <button id="send" class="primary" type="button">보내기</button>
+        </div>
+
+        <div id="answer-area" class="thread"></div>
+      </section>
+
+      <!-- ② 에이전트 채팅방 -->
+      <section id="pane-room" class="pane hidden">
+        <div class="room-tools">
+          <span id="room-status" class="room-status">불러오는 중…</span>
+          <span class="spacer"></span>
+          <button id="tidy" class="ghost small" type="button">정리</button>
+          <button id="undo" class="ghost small hidden" type="button">되돌리기</button>
+          <button id="refresh" class="ghost small" type="button">새로고침</button>
+        </div>
+        <div id="feed" class="thread feed"></div>
+      </section>
+    </main>
+  </div>
+
+  <script src="config.js"></script>
+  <script src="app.js"></script>
+  <script src="https://accounts.google.com/gsi/client" async defer onload="window.__gsiReady && window.__gsiReady()"></script>
+</body>
+</html>
