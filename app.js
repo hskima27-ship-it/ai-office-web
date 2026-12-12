@@ -51,7 +51,8 @@
     tab: 'instruct',
     target: 'muse',
     mode: 'once',
-    turns: 4,
+    includeGemini: true,
+    turns: 6,
     active: null,
     items: [],
     acked: new Set(),
@@ -269,7 +270,10 @@
     const pref = loadPref();
     state.target = TARGETS[pref.target] ? pref.target : 'muse';
     state.mode = pref.mode === 'meeting' ? 'meeting' : 'once';
-    state.turns = [4, 6, 8].indexOf(Number(pref.turns)) >= 0 ? Number(pref.turns) : 4;
+    state.includeGemini = pref.includeGemini !== false;
+    state.turns = [3, 4, 6, 8, 9].indexOf(Number(pref.turns)) >= 0
+      ? Number(pref.turns)
+      : state.includeGemini ? 6 : 4;
     renderInputUi();
   }
 
@@ -278,19 +282,30 @@
       chip.classList.toggle('active', chip.dataset.target === state.target);
     });
     const gemini = state.target === 'gemini';
+    const isMeeting = state.mode === 'meeting' && !gemini;
     $('#mode-once').classList.toggle('active', state.mode === 'once' || gemini);
-    $('#mode-meeting').classList.toggle('active', state.mode === 'meeting' && !gemini);
+    $('#mode-meeting').classList.toggle('active', isMeeting);
     $('#mode-meeting').disabled = gemini;
-    $('#turn-row').classList.toggle('hidden', state.mode !== 'meeting' || gemini);
+    $('#party-row').classList.toggle('hidden', !isMeeting);
+    $('#turn-row').classList.toggle('hidden', !isMeeting);
+    $$('#party-row .pill').forEach((pill) => {
+      pill.classList.toggle('active', (pill.dataset.party === '3') === state.includeGemini);
+    });
+    const allowedTurns = state.includeGemini ? [3, 6, 9] : [4, 6, 8];
+    if (allowedTurns.indexOf(state.turns) < 0) {
+      state.turns = state.includeGemini ? 6 : 4;
+    }
     $$('#turn-row .pill').forEach((pill) => {
-      pill.classList.toggle('active', Number(pill.dataset.turns) === state.turns);
+      const t = Number(pill.dataset.turns);
+      pill.classList.toggle('hidden', allowedTurns.indexOf(t) < 0);
+      pill.classList.toggle('active', t === state.turns);
     });
     $('#message').placeholder = gemini
       ? '제미나이 리뷰나 메모를 붙여넣으면 회의록에 남습니다.'
-      : state.mode === 'meeting'
-      ? '회의 주제나 첫 지시를 적어 주세요. 뮤따부터 ' + state.turns + '턴을 이어 갑니다.'
+      : isMeeting
+      ? '회의 주제나 첫 지시를 적어 주세요. ' + (state.includeGemini ? '뮤따·아따아따·제미나이 3자가 ' : '뮤따·아따아따가 ') + state.turns + '턴을 이어 갑니다.'
       : '무엇을 물어볼까요?';
-    $('#send').textContent = gemini ? '메모 남기기' : state.mode === 'meeting' ? '회의 시작' : '보내기';
+    $('#send').textContent = gemini ? '메모 남기기' : isMeeting ? '회의 시작' : '보내기';
   }
 
   function setTab(name) {
@@ -469,7 +484,10 @@
       }
 
       const payload = { message: text, source: target.source, topic: firstLine(text) || null };
-      if (meeting) payload.meeting_turns = state.turns;
+      if (meeting) {
+        payload.meeting_turns = state.turns;
+        payload.include_gemini = state.includeGemini;
+      }
       const data = await api('/api/muse-chat/send', { method: 'POST', body: payload });
       $('#message').value = '';
       state.active = {
@@ -682,10 +700,19 @@
       renderInputUi();
     });
 
+    $('#party-row').addEventListener('click', (e) => {
+      const pill = e.target.closest('.pill');
+      if (!pill) return;
+      state.includeGemini = pill.dataset.party === '3';
+      state.turns = state.includeGemini ? 6 : 4;
+      savePref({ includeGemini: state.includeGemini, turns: state.turns });
+      renderInputUi();
+    });
+
     $('#turn-row').addEventListener('click', (e) => {
       const pill = e.target.closest('.pill');
       if (!pill) return;
-      state.turns = Number(pill.dataset.turns) || 4;
+      state.turns = Number(pill.dataset.turns) || (state.includeGemini ? 6 : 4);
       savePref({ turns: state.turns });
       renderInputUi();
     });
