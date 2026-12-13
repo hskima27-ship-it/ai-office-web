@@ -18,13 +18,13 @@
   const ROLES = {
     web: { name: '뮤따', cls: 'muse' },
     'agent-room': { name: '뮤따', cls: 'muse' },
-    pickle: { name: '아따아따', cls: 'pickle' },
-    gemini: { name: '제미나이', cls: 'gemini' },
+    pickle: { name: '아따', cls: 'pickle' },
+    gemini: { name: '제따', cls: 'gemini' },
   };
   const TARGETS = {
     muse: { source: 'web', name: '뮤따' },
-    pickle: { source: 'pickle', name: '아따아따' },
-    gemini: { source: 'gemini', name: '제미나이' },
+    pickle: { source: 'pickle', name: '아따' },
+    gemini: { source: 'gemini', name: '제따' },
   };
   const LOGIN_ERRORS = {
     email_not_allowed: '이 Google 계정은 허용 목록(ALLOWED_EMAILS)에 없어요.',
@@ -301,9 +301,9 @@
       pill.classList.toggle('active', t === state.turns);
     });
     $('#message').placeholder = gemini
-      ? '제미나이 리뷰나 메모를 붙여넣으면 회의록에 남습니다.'
+      ? '제따 리뷰나 메모를 붙여넣으면 회의록에 남습니다.'
       : isMeeting
-      ? '회의 주제나 첫 지시를 적어 주세요. ' + (state.includeGemini ? '뮤따·아따아따·제미나이 3자가 ' : '뮤따·아따아따가 ') + state.turns + '턴을 이어 갑니다.'
+      ? '회의 주제나 첫 지시를 적어 주세요. ' + (state.includeGemini ? '뮤따·아따·제따 3자가 ' : '뮤따·아따가 ') + state.turns + '턴을 이어 갑니다.'
       : '무엇을 물어볼까요?';
     $('#send').textContent = gemini ? '메모 남기기' : isMeeting ? '회의 시작' : '보내기';
   }
@@ -385,7 +385,7 @@
       const isNote = item.source === 'gemini' && !item.reply;
 
       if (isNote) {
-        frag.appendChild(bubbleRow('left', 'gemini', '제미나이', item.message, timeLabel(item.created_at)));
+        frag.appendChild(bubbleRow('left', 'gemini', '제따', item.message, timeLabel(item.created_at)));
         return;
       }
 
@@ -478,7 +478,7 @@
           body: { message: text, source: 'gemini', topic: firstLine(text) || null },
         });
         $('#message').value = '';
-        setHint('제미나이 메모를 회의록에 남겼어요. 채팅방에서 볼 수 있어요.');
+        setHint('제따 메모를 회의록에 남겼어요. 채팅방에서 볼 수 있어요.');
         await refreshFeed({ quiet: true });
         return;
       }
