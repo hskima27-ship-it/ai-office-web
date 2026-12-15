@@ -174,7 +174,7 @@ main { flex: 1; min-height: 0; display: flex; }
 .seg.active { background: #fff8cc; border-color: #f2d64b; color: var(--yellow-ink); }
 .seg:disabled { opacity: 0.45; cursor: not-allowed; }
 
-.turn-row { display: flex; gap: 6px; }
+.turn-row { display: flex; gap: 6px; flex-wrap: wrap; }
 .pill {
   border: 1px solid var(--line);
   background: var(--card);

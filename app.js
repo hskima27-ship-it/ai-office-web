@@ -271,7 +271,7 @@
     state.target = TARGETS[pref.target] ? pref.target : 'muse';
     state.mode = pref.mode === 'meeting' ? 'meeting' : 'once';
     state.includeGemini = pref.includeGemini !== false;
-    state.turns = [3, 4, 6, 8, 9].indexOf(Number(pref.turns)) >= 0
+    state.turns = [3, 4, 6, 8, 9, 12, 15].indexOf(Number(pref.turns)) >= 0
       ? Number(pref.turns)
       : state.includeGemini ? 6 : 4;
     renderInputUi();
@@ -291,7 +291,8 @@
     $$('#party-row .pill').forEach((pill) => {
       pill.classList.toggle('active', (pill.dataset.party === '3') === state.includeGemini);
     });
-    const allowedTurns = state.includeGemini ? [3, 6, 9] : [4, 6, 8];
+    // 기본 선택지는 2자 4·6·8 / 3자 3·6·9, 필요할 때만 12·15턴(심층)을 더 고를 수 있다
+    const allowedTurns = state.includeGemini ? [3, 6, 9, 12, 15] : [4, 6, 8, 12, 15];
     if (allowedTurns.indexOf(state.turns) < 0) {
       state.turns = state.includeGemini ? 6 : 4;
     }
@@ -304,6 +305,7 @@
       ? '제따 리뷰나 메모를 붙여넣으면 회의록에 남습니다.'
       : isMeeting
       ? '회의 주제나 첫 지시를 적어 주세요. ' + (state.includeGemini ? '뮤따·아따·제따 3자가 ' : '뮤따·아따가 ') + state.turns + '턴을 이어 갑니다.'
+        + (state.turns >= 12 ? ' (심층 토론용 — 길게 진행됩니다)' : '')
       : '무엇을 물어볼까요?';
     $('#send').textContent = gemini ? '메모 남기기' : isMeeting ? '회의 시작' : '보내기';
   }
