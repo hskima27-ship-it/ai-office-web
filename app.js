@@ -340,7 +340,7 @@
 
   function splitHeader(message) {
     const text = String(message || '');
-    // '[자동 회의 N/M]' 뒤에 '주제:'/'지시:' 줄이 있으면 주제로 떼어 낸다(없으면 본문이 곷바로 시작)
+    // '[자동 회의 N/M]' 뒤에 '주제:'/'지시:' 줄이 있으면 주제로 떼어 낸다(없으면 본문이 곧바로 시작)
     const m = text.match(/^\[자동 회의 (\d+)\/(\d+)\]\s*(?:\n+)?(?:(?:주제|지시):\s*([^\n]*)\n+)?/);
     if (!m) return { topic: '', body: text.trim(), turn: 0, max: 0 };
     return { topic: (m[3] || '').trim(), body: text.slice(m[0].length).trim(), turn: Number(m[1]), max: Number(m[2]) };
