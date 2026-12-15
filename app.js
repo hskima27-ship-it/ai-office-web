@@ -304,7 +304,7 @@
     $('#message').placeholder = gemini
       ? '제따 리뷰나 메모를 붙여넣으면 회의록에 남습니다.'
       : isMeeting
-      ? '회의 주제나 첫 지시를 적어 주세요. ' + (state.includeGemini ? '뮤따·아따·제따 3자가 ' : '뮤따·아따가 ') + state.turns + '턴을 이어 갑니다.'
+      ? '지시할 내용을 적어 주세요. ' + (state.includeGemini ? '뮤따·아따·제따 3자가 ' : '뮤따·아따가 ') + state.turns + '턴을 이어 갑니다.'
         + (state.turns >= 12 ? ' (심층 토론용 — 길게 진행됩니다)' : '')
       : '무엇을 물어볼까요?';
     $('#send').textContent = gemini ? '메모 남기기' : isMeeting ? '회의 시작' : '보내기';
@@ -340,7 +340,8 @@
 
   function splitHeader(message) {
     const text = String(message || '');
-    const m = text.match(/^\[자동 회의 (\d+)\/(\d+)\]\s*주제:\s*([^\n]*)\n+/);
+    // '[자동 회의 N/M]' 뒤에 '주제:'/'지시:' 줄이 있으면 주제로 떼어 낸다(없으면 본문이 곷바로 시작)
+    const m = text.match(/^\[자동 회의 (\d+)\/(\d+)\]\s*(?:\n+)?(?:(?:주제|지시):\s*([^\n]*)\n+)?/);
     if (!m) return { topic: '', body: text.trim(), turn: 0, max: 0 };
     return { topic: (m[3] || '').trim(), body: text.slice(m[0].length).trim(), turn: Number(m[1]), max: Number(m[2]) };
   }
@@ -403,8 +404,9 @@
         if (isMeeting) {
           const topic = document.createElement('div');
           topic.className = 'topic-line';
-          topic.innerHTML = '<b>회의 ' + turn + '/' + max + '</b> · ';
-          topic.appendChild(document.createTextNode(parsed.topic || (item.topic || '')));
+          const topicText = (parsed.topic || '').trim();
+          topic.innerHTML = '<b>회의 ' + turn + '/' + max + '</b>';
+          if (topicText) topic.appendChild(document.createTextNode(' · ' + topicText));
           frag.appendChild(topic);
         }
         frag.appendChild(
