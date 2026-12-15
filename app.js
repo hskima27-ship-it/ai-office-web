@@ -487,7 +487,8 @@
         return;
       }
 
-      const payload = { message: text, source: target.source, topic: firstLine(text) || null };
+      // 주제는 서버가 지시 첫 줄로 잡는다(같은 문장을 두 번 보내지 않는다)
+      const payload = { message: text, source: target.source };
       if (meeting) {
         payload.meeting_turns = state.turns;
         payload.include_gemini = state.includeGemini;
