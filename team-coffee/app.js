@@ -204,8 +204,17 @@
     return parts.join(' · ');
   }
 
+  function hasTempMarker(menu) {
+    return /\(ice\)|\(hot\)|아이스|핫/i.test(menu || '');
+  }
+
+  function headline(menu, temp) {
+    /* 메뉴 이름에 이미 (ICE)/(HOT) 가 있으면 온도를 또 붙이지 않는다 */
+    return hasTempMarker(menu) ? menu : menu + ' ' + temp;
+  }
+
   function orderLine(order) {
-    var head = order.menu + ' ' + order.temp;
+    var head = headline(order.menu, order.temp);
     var extra = optionsText(order);
     return extra ? head + ' · ' + extra : head;
   }
@@ -369,7 +378,7 @@
         var label = document.createElement('span');
         label.textContent = info.name;
         button.appendChild(label);
-        if ( info.onlyTemp ) {
+        if ( info.onlyTemp && !hasTempMarker(info.name) ) {
           var tag = document.createElement('span');
           tag.className = 'menu-tag';
           tag.textContent = 'ICE';
@@ -486,7 +495,7 @@
 
       var title = document.createElement('span');
       title.className = 'group-title';
-      title.textContent = group.sample.menu + ' ' + group.sample.temp;
+      title.textContent = headline(group.sample.menu, group.sample.temp);
       head.appendChild(title);
 
       var count = document.createElement('span');
@@ -528,7 +537,7 @@
 
         var orderText = document.createElement('div');
         orderText.className = 'person-order';
-        orderText.textContent = order.menu + ' ' + order.temp;
+        orderText.textContent = headline(order.menu, order.temp);
         body.appendChild(orderText);
 
         var optText = optionsText(order);
@@ -722,7 +731,7 @@
     for ( var i = 0; i < groups.length; i += 1 ) {
       var sample = groups[i].sample;
       var count = groups[i].people.length;
-      lines.push((i + 1) + '. ' + sample.menu + ' ' + sample.temp + ' ×' + count);
+      lines.push((i + 1) + '. ' + headline(sample.menu, sample.temp) + ' ×' + count);
       var optText = optionsText(sample);
       if ( optText ) { lines.push('   · ' + optText); }
       lines.push('   ' + groups[i].people.join(', '));
