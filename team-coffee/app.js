@@ -368,6 +368,13 @@
 
   function renderMenus() {
     el.menuGrid.textContent = '';
+    if ( !board.menus.length ) {
+      var loading = document.createElement('p');
+      loading.className = 'menu-loading';
+      loading.textContent = '메뉴를 불러오는 중이에요. 서버가 잠들어 있으면 30초쯤 걸릴 수 있어요.';
+      el.menuGrid.appendChild(loading);
+      return;
+    }
     for ( var i = 0; i < board.menus.length; i += 1 ) {
       var info = menuInfo(board.menus[i]);
       if ( !info ) { continue; }
