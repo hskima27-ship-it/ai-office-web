@@ -286,8 +286,25 @@ textarea:focus { border-color: #f2d64b; box-shadow: 0 0 0 3px #fff8cc; }
   color: var(--muted);
   margin: 2px 2px 0;
   word-break: break-word;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
 }
 .topic-line b { color: #4a4a55; }
+.copy-meeting-btn {
+  appearance: none;
+  border: 1px solid var(--line);
+  background: var(--card);
+  color: var(--text);
+  border-radius: 999px;
+  padding: 3px 9px;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.copy-meeting-btn.copied { border-color: #16a34a; color: #16a34a; }
 
 /* 2턴 이후 중계문은 말풍선 대신 가운데 한 줄 배지 */
 .relay {

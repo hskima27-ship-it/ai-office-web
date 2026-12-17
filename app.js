@@ -404,9 +404,67 @@
         if (isMeeting) {
           const topic = document.createElement('div');
           topic.className = 'topic-line';
+          const topicSpan = document.createElement('span');
           const topicText = (parsed.topic || '').trim();
-          topic.innerHTML = '<b>회의 ' + turn + '/' + max + '</b>';
-          if (topicText) topic.appendChild(document.createTextNode(' · ' + topicText));
+          topicSpan.innerHTML = '<b>회의 ' + turn + '/' + max + '</b>';
+          if (topicText) topicSpan.appendChild(document.createTextNode(' · ' + topicText));
+          topic.appendChild(topicSpan);
+
+          const copyBtn = document.createElement('button');
+          copyBtn.type = 'button';
+          copyBtn.className = 'copy-meeting-btn';
+          copyBtn.textContent = '📋 회의 전체 복사';
+          copyBtn.addEventListener('click', async () => {
+            const meetingItems = items
+              .filter((x) => x.meeting_id === item.meeting_id)
+              .slice()
+              .sort((a, b) => Number(a.turn_index || 0) - Number(b.turn_index || 0));
+            const lines = [];
+            lines.push('[AI 비서실] ' + (topicText || item.topic || '자동 회의'));
+            lines.push('');
+            meetingItems.forEach((m) => {
+              const mp = splitHeader(m.message);
+              const mr = roleOf(m);
+              const mt = Number(m.turn_index || 1);
+              const mm = Number(m.max_turns || 1);
+              if (mt === 1) {
+                lines.push('[지시] (' + timeLabel(m.created_at) + ')');
+                lines.push(mp.body || m.message);
+                lines.push('');
+              }
+              if (m.reply) {
+                lines.push('[' + mt + '/' + mm + '턴 · ' + mr.name + '] (' + timeLabel(m.replied_at) + ')');
+                lines.push(m.reply);
+                lines.push('');
+              }
+            });
+            const fullText = lines.join('\n').trim();
+            let ok = false;
+            try {
+              if (navigator.clipboard && navigator.clipboard.writeText) {
+                await navigator.clipboard.writeText(fullText);
+                ok = true;
+              }
+            } catch {}
+            if (!ok) {
+              const ta = document.createElement('textarea');
+              ta.value = fullText;
+              ta.setAttribute('readonly', '');
+              ta.style.position = 'fixed';
+              ta.style.opacity = '0';
+              document.body.appendChild(ta);
+              ta.select();
+              try { ok = document.execCommand('copy'); } catch {}
+              ta.remove();
+            }
+            copyBtn.textContent = ok ? '✅ 복사됨' : '⚠️ 복사 실패';
+            if (ok) copyBtn.classList.add('copied');
+            setTimeout(() => {
+              copyBtn.textContent = '📋 회의 전체 복사';
+              copyBtn.classList.remove('copied');
+            }, 2000);
+          });
+          topic.appendChild(copyBtn);
           frag.appendChild(topic);
         }
         frag.appendChild(
