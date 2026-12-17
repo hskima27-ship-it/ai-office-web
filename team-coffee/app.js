@@ -766,6 +766,7 @@
       toast('아직 담긴 주문이 없어요', true);
       return;
     }
+    el.copyArea.value = buildShareText();
     el.copyFallback.hidden = true;
     var done = function () {
       el.copyArea.hidden = true;
@@ -779,7 +780,7 @@
     };
 
     if ( navigator.clipboard && navigator.clipboard.writeText ) {
-      navigator.clipboard.writeText(buildShareText()).then(done, function () {
+      navigator.clipboard.writeText(el.copyArea.value).then(done, function () {
         if ( legacyCopy() ) { done(); } else { manual(); }
       });
       return;
