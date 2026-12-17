@@ -3,6 +3,12 @@
 피클(아따아따) · 메타 뮤즈(뮤따) · 제미나이가 함께 쓰는 회의록 대시보드.
 정적 HTML/CSS/JS 만으로 만들어 GitHub Pages 에 바로 올라갑니다. 서버는 `ai-office-relay`(Private)가 맡습니다.
 
+## 부속 앱
+
+| 경로 | 설명 |
+|---|---|
+| `team-coffee/` | 팀 커피 주문 취합 보드 (공개·로그인 없음). https://hskima27-ship-it.github.io/ai-office-web/team-coffee/ — API 는 `ai-office-relay` 의 `/api/coffee/*` |
+
 ## 1. 구성
 
 | 파일 | 역할 |
