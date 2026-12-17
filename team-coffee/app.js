@@ -581,6 +581,8 @@
 
   /* ------------------------------------------------------------ 적용 */
 
+  var lastSignature = '';
+
   function applyState(data) {
     if ( !data || data.ok !== true ) { return; }
     board.round_id = Number(data.round_id) || 1;
@@ -588,6 +590,9 @@
     board.menus = Array.isArray(data.menus) ? data.menus : [];
     board.updated_at = data.updated_at || '';
     loadedOnce = true;
+    var signature = JSON.stringify([board.round_id, board.orders, board.menus]);
+    if ( signature === lastSignature ) { return; }  /* 바뀐 게 없으면 다시 그리지 않는다 */
+    lastSignature = signature;
     renderAll();
   }
 
