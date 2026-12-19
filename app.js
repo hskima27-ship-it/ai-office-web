@@ -14,6 +14,8 @@
   const PREF_KEY = 'ai-office.pref';
   const POLL_ANSWER_MS = 25000; // 지시 답변 폴링
   const POLL_FEED_MS = 28000; // 채팅방 동기화
+  const API_TIMEOUT_MS = 65000; // Render 무료 콜드스타트(30~60초) + 여유 — 무한 대기 방지
+  const LOGIN_TIMEOUT_MS = 65000;
 
   const ROLES = {
     web: { name: '뮤따', cls: 'muse' },
@@ -123,6 +125,28 @@
     }
   }
 
+  function fetchWithTimeout(url, init, timeoutMs) {
+    const ms = Number(timeoutMs) || API_TIMEOUT_MS;
+    const ctrl = typeof AbortController === 'function' ? new AbortController() : null;
+    const timer = ctrl ? setTimeout(() => ctrl.abort(), ms) : null;
+    const options = Object.assign({}, init || {});
+    if (ctrl) options.signal = ctrl.signal;
+    return fetch(url, options).finally(() => {
+      if (timer) clearTimeout(timer);
+    });
+  }
+
+  function timeoutMessage(timeoutMs) {
+    return (
+      '서버가 ' + Math.round((Number(timeoutMs) || API_TIMEOUT_MS) / 1000) +
+      '초 안에 응답하지 않았어요. Render 무료 서버가 깨어나는 중일 수 있으니 잠시 뒤 다시 시도해 주세요.'
+    );
+  }
+
+  function networkMessage() {
+    return '서버에 연결하지 못했어요. Render 무료 플랜은 잠들어 있으면 첫 응답에 30~60초 걸려요.';
+  }
+
   async function api(path, opts) {
     const options = opts || {};
     if (!RELAY) throw new ApiError('setup', 'config.js 의 RELAY_URL 이 비어 있어요.');
@@ -135,18 +159,23 @@
       }
       headers['X-Session'] = s.session;
     }
+    const timeoutMs = Number(options.timeoutMs) || API_TIMEOUT_MS;
     let res;
     try {
-      res = await fetch(RELAY + path, {
-        method: options.method || 'GET',
-        headers,
-        body: options.body === undefined ? undefined : JSON.stringify(options.body),
-      });
-    } catch (_) {
-      throw new ApiError(
-        'network',
-        '서버에 연결하지 못했어요. Render 무료 플랜은 잠들어 있으면 첫 응답에 30~60초 걸려요.'
+      res = await fetchWithTimeout(
+        RELAY + path,
+        {
+          method: options.method || 'GET',
+          headers,
+          body: options.body === undefined ? undefined : JSON.stringify(options.body),
+        },
+        timeoutMs
       );
+    } catch (err) {
+      if (err && err.name === 'AbortError') {
+        throw new ApiError('timeout', timeoutMessage(timeoutMs));
+      }
+      throw new ApiError('network', networkMessage());
     }
     if (res.status === 401 && options.auth !== false) {
       const data = await safeJson(res);
@@ -167,9 +196,36 @@
 
   /* ── 로그인 화면 ────────────────────────────────────── */
 
+  let relayWarmStarted = false;
+
+  // 로그인 화면이 뜨면 Render 무료 서버를 미리 깨워 둔다(응답은 기다리지 않는다)
+  function warmRelay() {
+    if (relayWarmStarted || !RELAY) return;
+    relayWarmStarted = true;
+    try {
+      fetch(RELAY + '/api/health', { method: 'GET', cache: 'no-store' }).catch(() => {});
+    } catch (_) {}
+  }
+
+  // 피클·카톡 등 인앱 웹뷰: Google 팝업 로그인이 빈 화면에 멈출 수 있다
+  function isInAppBrowser() {
+    const ua = navigator.userAgent || '';
+    return /(KAKAOTALK|KAKAOSTORY|NAVER\(inapp|Instagram|FBAN|FBAV|FB_IAB|Line\/|[;(\s]wv[);\s]|WebView)/i.test(ua);
+  }
+
+  function showInAppNotice() {
+    if (!isInAppBrowser()) return;
+    const notice = $('#inapp-notice');
+    if (notice) notice.classList.remove('hidden');
+    const details = $('#key-login');
+    if (details) details.open = true;
+  }
+
   function showLogin() {
     $('#app-screen').classList.add('hidden');
     $('#login-screen').classList.remove('hidden');
+    showInAppNotice();
+    warmRelay();
   }
 
   function setupMissing() {
@@ -199,6 +255,7 @@
       callback: onCredential,
       ux_mode: 'popup',
       auto_select: false,
+      itp_support: true,
     });
     const target = $('#gsi-button');
     target.innerHTML = '';
@@ -215,30 +272,119 @@
 
   function whenGoogleReady(attempt) {
     const n = attempt || 0;
+    if (state.session) return;
     if (initGoogle()) return;
     if (setupMissing()) return;
-    if (n > 20) return;
+    if (n > 20) {
+      const msg = $('#login-msg');
+      if (msg && !msg.textContent) {
+        msg.style.color = '#7c5a00';
+        msg.textContent = 'Google 로그인 버튼을 불러오지 못했어요. 아래 공용 키로 들어가거나 새로고침해 주세요.';
+      }
+      return;
+    }
     setTimeout(() => whenGoogleReady(n + 1), 400);
   }
   window.__gsiReady = () => {
     if (!state.session) whenGoogleReady(0);
   };
 
+  let credBusy = false;
+
   async function onCredential(response) {
+    if (credBusy) return;
     const msg = $('#login-msg');
-    msg.style.color = '#c0392b';
+    const credential = response && response.credential;
+    if (!credential) {
+      msg.style.color = '#c0392b';
+      msg.textContent = 'Google 로그인 응답을 받지 못했어요. 다시 시도해 주세요.';
+      return;
+    }
+    credBusy = true;
+    msg.style.color = '#7c7c88';
     msg.textContent = '확인 중…';
     try {
       const data = await api('/api/auth/google', {
         method: 'POST',
-        body: { credential: response.credential },
+        body: { credential },
         auth: false,
+        timeoutMs: LOGIN_TIMEOUT_MS,
       });
+      if (!data || !data.session) {
+        throw new ApiError('missing_session', '서버가 로그인 세션을 돌려주지 않았어요. 다시 시도해 주세요.');
+      }
       saveSession(data);
       msg.textContent = '';
       enterApp();
     } catch (err) {
-      msg.textContent = err.message || '로그인에 실패했어요.';
+      msg.style.color = '#c0392b';
+      msg.textContent = (err && err.message) || '로그인에 실패했어요. 아래 공용 키로 들어가 보거나 잠시 뒤 다시 시도해 주세요.';
+    } finally {
+      credBusy = false;
+    }
+  }
+
+  // Google 팝업이 막혀도 공용 키(RELAY_SHARED_KEY)로 바로 들어가는 보조 경로
+  let keyBusy = false;
+
+  async function loginWithSharedKey() {
+    if (keyBusy) return;
+    const input = $('#shared-key-input');
+    const btn = $('#shared-key-btn');
+    const msg = $('#shared-key-msg');
+    if (!RELAY) {
+      msg.style.color = '#c0392b';
+      msg.textContent = 'RELAY_URL 이 설정되지 않았어요.';
+      return;
+    }
+    const key = String(input.value || '').trim();
+    if (!key) {
+      msg.style.color = '#c0392b';
+      msg.textContent = '공용 키를 입력해 주세요.';
+      input.focus();
+      return;
+    }
+    keyBusy = true;
+    btn.disabled = true;
+    btn.textContent = '확인 중…';
+    msg.style.color = '#7c7c88';
+    msg.textContent = '공용 키 확인 중…';
+    try {
+      const res = await fetchWithTimeout(
+        RELAY + '/api/agent-chat/feed?limit=1',
+        { method: 'GET', headers: { 'X-Session': key }, cache: 'no-store' },
+        LOGIN_TIMEOUT_MS
+      );
+      if (res.status === 401) {
+        msg.style.color = '#c0392b';
+        msg.textContent = '공용 키가 맞지 않아요. 다시 확인해 주세요.';
+        return;
+      }
+      if (res.status === 429) {
+        const retryAfter = Number(res.headers.get('Retry-After') || 30);
+        msg.style.color = '#c0392b';
+        msg.textContent = '요청이 너무 많아요. ' + retryAfter + '초 뒤에 다시 시도해 주세요.';
+        return;
+      }
+      if (!res.ok) {
+        msg.style.color = '#c0392b';
+        msg.textContent = '서버 확인에 실패했어요(HTTP ' + res.status + '). 잠시 뒤 다시 시도해 주세요.';
+        return;
+      }
+      // 세션 토큰은 sessionStorage 에만 둔다(탭을 닫으면 지워짐)
+      saveSession({ session: key, email: '공용 키 로그인', name: '공용 키' });
+      input.value = '';
+      msg.textContent = '';
+      $('#login-msg').textContent = '';
+      enterApp();
+    } catch (err) {
+      msg.style.color = '#c0392b';
+      msg.textContent =
+        err && err.name === 'AbortError' ? timeoutMessage(LOGIN_TIMEOUT_MS) : networkMessage();
+    } finally {
+      keyBusy = false;
+      btn.disabled = false;
+      btn.textContent = '공용 키로 들어가기';
     }
   }
 
@@ -375,11 +521,64 @@
     return row;
   }
 
+  function meetingGroupMap(items) {
+    const map = new Map();
+    (items || []).forEach((item, index) => {
+      if (!item || !item.meeting_id) return;
+      if (!map.has(item.meeting_id)) map.set(item.meeting_id, { items: [], lastIndex: -1 });
+      const g = map.get(item.meeting_id);
+      g.items.push(item);
+      g.lastIndex = index;
+    });
+    map.forEach((g) => {
+      const turns = g.items
+        .slice()
+        .sort((a, b) => Number(a.turn_index || 0) - Number(b.turn_index || 0));
+      g.maxTurns = turns.reduce((m, x) => Math.max(m, Number(x.max_turns || 1)), 1);
+      g.doneCount = turns.filter((x) => x.status === 'done').length;
+      g.isDone = g.doneCount >= g.maxTurns;
+      g.lastDone = turns.slice().reverse().find((x) => x.status === 'done' && x.reply) || null;
+    });
+    return map;
+  }
+
+  function conclusionCard(group) {
+    const role = roleOf(group.lastDone);
+    const card = document.createElement('div');
+    card.className = 'conclusion-card';
+    const head = document.createElement('div');
+    head.className = 'conclusion-head';
+    const title = document.createElement('span');
+    title.className = 'conclusion-title';
+    title.textContent = '📌 회의 종합결론';
+    const meta = document.createElement('span');
+    meta.className = 'conclusion-meta';
+    meta.textContent = group.doneCount + '/' + group.maxTurns + '턴 완료 · ' + role.name + ' 최종 정리';
+    head.appendChild(title);
+    head.appendChild(meta);
+    const body = document.createElement('div');
+    body.className = 'conclusion-body';
+    body.textContent = group.lastDone.reply;
+    card.appendChild(head);
+    card.appendChild(body);
+    return card;
+  }
+
+  function appendConclusionIfLast(frag, item, index, groups) {
+    if (!item || !item.meeting_id) return;
+    const g = groups.get(item.meeting_id);
+    if (g && g.isDone && g.lastDone && g.lastIndex === index) {
+      frag.appendChild(conclusionCard(g));
+    }
+  }
+
   function buildThread(items, active) {
     const frag = document.createDocumentFragment();
     if (!items || !items.length) return frag;
 
-    items.forEach((item) => {
+    const groups = meetingGroupMap(items);
+
+    items.forEach((item, index) => {
       const role = roleOf(item);
       const isMeeting = Boolean(item.meeting_id);
       const turn = Number(item.turn_index || 1);
@@ -389,6 +588,7 @@
 
       if (isNote) {
         frag.appendChild(bubbleRow('left', 'gemini', '제따', item.message, timeLabel(item.created_at)));
+        appendConclusionIfLast(frag, item, index, groups);
         return;
       }
 
@@ -488,6 +688,9 @@
         waiting.textContent = role.name + ' 답변을 기다리는 중';
         frag.appendChild(waiting);
       }
+
+      // 완료된 회의는 마지막 말풍선 바로 아래에 종합결론 카드(최종 턴 답변)를 붙인다
+      appendConclusionIfLast(frag, item, index, groups);
     });
 
     if (active && !active.finished) {
@@ -784,6 +987,18 @@
     $('#message').addEventListener('keydown', (e) => {
       if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) sendInstruction();
     });
+
+    const keyBtn = $('#shared-key-btn');
+    if (keyBtn) keyBtn.addEventListener('click', loginWithSharedKey);
+    const keyInput = $('#shared-key-input');
+    if (keyInput) {
+      keyInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          loginWithSharedKey();
+        }
+      });
+    }
 
     $$('.tab').forEach((tab) => tab.addEventListener('click', () => setTab(tab.dataset.tab)));
 

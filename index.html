@@ -18,7 +18,20 @@
       <p class="sub">아따 · 뮤따 · 제따 · 래따</p>
       <div id="gsi-button" class="gsi"></div>
       <p id="login-msg" class="login-msg" role="status"></p>
-      <p class="hint">허용된 Google 계정으로만 들어올 수 있어요.</p>
+      <div id="inapp-notice" class="inapp-notice hidden" role="note">
+        인앱 브라우저에서는 Google 로그인이 빈 화면으로 멈출 수 있어요. 아래 공용 키로 들어가거나 Chrome으로 열어 주세요.
+      </div>
+      <details id="key-login" class="key-login">
+        <summary>공용 키(RELAY_SHARED_KEY)로 바로 들어가기</summary>
+        <div class="key-login-body">
+          <input id="shared-key-input" type="password" autocomplete="off" autocapitalize="off"
+            autocorrect="off" spellcheck="false" placeholder="공용 키를 붙여넣어 주세요"
+            aria-label="공용 키(RELAY_SHARED_KEY)" />
+          <button id="shared-key-btn" class="key-login-btn" type="button">공용 키로 들어가기</button>
+          <p id="shared-key-msg" class="key-login-msg" role="status"></p>
+        </div>
+      </details>
+      <p class="hint">허용된 Google 계정으로 들어와요.<br />공용 키로 들어간 세션은 이 탭을 닫으면 지워져요.</p>
     </div>
   </div>
 
